@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use winit::dpi::{Position, Size};
+use winit::raw_window_handle::RawWindowHandle;
 use winit::window::{Cursor, Icon, Window, WindowAttributes, WindowButtons, WindowLevel};
 
 // TODO: make this a type-state builder to force Xilem::new apps to define on_close?
@@ -29,6 +30,7 @@ pub(crate) struct ReactiveWindowAttrs {
     max_inner_size: Option<Size>,
     window_level: WindowLevel,
     decorations: bool,
+    parent: Option<RawWindowHandle>,
     platform_specific: PlatformSpecificReactiveWindowAttrs,
 }
 
@@ -66,6 +68,7 @@ impl<State> WindowOptions<State> {
                 window_level: WindowLevel::default(),
                 decorations: true,
                 platform_specific: PlatformSpecificReactiveWindowAttrs::default(),
+                parent:  None,
             },
             initial: InitialAttrs {
                 inner_size: None,
@@ -136,6 +139,14 @@ impl<State> WindowOptions<State> {
         self
     }
 
+    /// Sets this window as a child window.
+    /// 
+    /// The default is `None`.
+    pub fn with_parent(mut self, parent: Option<RawWindowHandle>) -> Self {
+        self.reactive.parent = parent;
+        self
+    }
+
     /// Requests the window to be of specific dimensions.
     pub fn with_initial_inner_size<S: Into<Size>>(mut self, size: S) -> Self {
         self.initial.inner_size = Some(size.into());
@@ -191,6 +202,10 @@ impl<State> WindowOptions<State> {
         }
         if let Some(position) = self.initial.position {
             attrs = attrs.with_position(position);
+        }
+        if self.reactive.parent.is_some() {
+            // `with_parent_window` is unsafe. Parent window must be a valid window.
+            attrs = unsafe { attrs.with_parent_window(self.reactive.parent) };
         }
         self.initial
             .platform_specific
